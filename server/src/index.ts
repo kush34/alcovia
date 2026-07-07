@@ -1,7 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { initDb } from './db';
-
+import studentRoutes from './routes/students.routes';
 const app = express();
 const PORT = process.env.PORT || 3000;
 
@@ -21,6 +21,8 @@ initDb();
 // The database is already seeded with fixture data.
 // Run `npm run seed` if you need to reset it.
 // ============================================================
+
+app.use("/api/students", studentRoutes);
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: Date.now() });
