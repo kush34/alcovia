@@ -5,37 +5,39 @@ class APIResponse {
     res: Response,
     {
       data,
-      message = "Success",
       statusCode = 200,
     }: {
       data: unknown;
-      message?: string;
       statusCode?: number;
+      message?: string;
     }
   ) {
-    return res.status(statusCode).json({
-      success: true,
-      message,
-      data,
-    });
+    return res.status(statusCode).json(data);
   }
 
   static error(
     res: Response,
     {
-      message = "Something went wrong",
+      error,
+      message,
+      code,
       statusCode = 500,
-      errors = null,
     }: {
+      error?: string;
       message?: string;
+      code?: string;
       statusCode?: number;
-      errors?: unknown;
     }
   ) {
     return res.status(statusCode).json({
-      success: false,
-      message,
-      errors,
+      error: error ?? message ?? "Something went wrong",
+      code:
+        code ??
+        (statusCode === 400
+          ? "BAD_REQUEST"
+          : statusCode === 404
+            ? "NOT_FOUND"
+            : "INTERNAL_SERVER_ERROR"),
     });
   }
 }

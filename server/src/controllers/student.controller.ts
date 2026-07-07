@@ -1,7 +1,33 @@
 import { Request, Response, NextFunction } from "express";
+import { ZodError } from "zod";
 import { createSessionSchema, getSessionByIdSchema, getStudentAchievementsSchema, getStudentByIdSchema, getStudentSessionsSchema, getStudentStatsSchema } from "../validators/student.validator";
 import { createSessionService, getSessionByIdService, getStudentAchievementsService, getStudentByIdService, getStudentSessionsService, getStudentStatsService } from "../service/student.service";
 import APIResponse from "../utils/APIResponse";
+import ApiError from "../utils/ApiError";
+
+const formatZodError = (error: ZodError) =>
+  error.issues
+    .map((issue) => {
+      const field = issue.path.join(".") || "request";
+      return `${field}: ${issue.message}`;
+    })
+    .join("; ");
+
+const sendValidationError = (res: Response, error: ZodError) => {
+  return APIResponse.error(res, {
+    statusCode: 400,
+    error: formatZodError(error),
+    code: "BAD_REQUEST",
+  });
+};
+
+const sendApiError = (res: Response, error: ApiError) => {
+  return APIResponse.error(res, {
+    statusCode: error.statusCode,
+    error: error.message,
+    code: error.code,
+  });
+};
 
 export const getStudentById = async (
   req: Request,
@@ -18,7 +44,7 @@ export const getStudentById = async (
     if (!student) {
       return APIResponse.error(res, {
         statusCode: 404,
-        message: `Student not found with id ${id}`,
+        message: "Student not found",
       });
     }
 
@@ -28,6 +54,12 @@ export const getStudentById = async (
       data: student,
     });
   } catch (error) {
+    if (error instanceof ZodError) {
+      return sendValidationError(res, error);
+    }
+    if (error instanceof ApiError) {
+      return sendApiError(res, error);
+    }
     next(error);
   }
 };
@@ -49,7 +81,7 @@ export const getSessionById = async (
     if (!session) {
       return APIResponse.error(res, {
         statusCode: 404,
-        message: `Session ${sessionId} not found for student ${id}`,
+        message: "Session not found",
       });
     }
 
@@ -59,6 +91,12 @@ export const getSessionById = async (
       data: session,
     });
   } catch (error) {
+    if (error instanceof ZodError) {
+      return sendValidationError(res, error);
+    }
+    if (error instanceof ApiError) {
+      return sendApiError(res, error);
+    }
     next(error);
   }
 };
@@ -89,6 +127,12 @@ export const getStudentSessions = async (
       data: sessions,
     });
   } catch (error) {
+    if (error instanceof ZodError) {
+      return sendValidationError(res, error);
+    }
+    if (error instanceof ApiError) {
+      return sendApiError(res, error);
+    }
     next(error);
   }
 };
@@ -109,7 +153,7 @@ export const getStudentAchievements = async (
     if (!achievements) {
       return APIResponse.error(res, {
         statusCode: 404,
-        message: `Student not found with id ${id}`,
+        message: "Student not found",
       });
     }
 
@@ -119,9 +163,15 @@ export const getStudentAchievements = async (
       data: achievements,
     });
   } catch (error) {
+    if (error instanceof ZodError) {
+      return sendValidationError(res, error);
+    }
+    if (error instanceof ApiError) {
+      return sendApiError(res, error);
+    }
     next(error);
   }
-};  
+};
 
 
 
@@ -143,7 +193,7 @@ export const getStudentStats = async (
     if (!stats) {
       return APIResponse.error(res, {
         statusCode: 404,
-        message: `Student not found with id ${id}`,
+        message: "Student not found",
       });
     }
 
@@ -153,6 +203,12 @@ export const getStudentStats = async (
       data: stats,
     });
   } catch (error) {
+    if (error instanceof ZodError) {
+      return sendValidationError(res, error);
+    }
+    if (error instanceof ApiError) {
+      return sendApiError(res, error);
+    }
     next(error);
   }
 };
@@ -177,7 +233,7 @@ export const createSession = async (
     if (!session) {
       return APIResponse.error(res, {
         statusCode: 404,
-        message: `Student not found with id ${id}`,
+        message: "Student not found",
       });
     }
 
@@ -187,6 +243,10 @@ export const createSession = async (
       data: session,
     });
   } catch (error) {
+    if (error instanceof ZodError) {
+      return sendValidationError(res, error);
+    }
     next(error);
   }
 };
+  

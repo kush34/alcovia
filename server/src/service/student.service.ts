@@ -1,6 +1,7 @@
 import { getDb } from "../db";
 import { Student,SessionRow, AchievementRow } from "../types";
 import { CreateSessionDto } from "../validators/student.validator";
+import ApiError from "../utils/ApiError";
 
 export const getStudentByIdService = async (id: string) => {
   const db = getDb();
@@ -107,6 +108,10 @@ type Params = {
   filter?: "today" | "week" | "month";
 };
 
+type CursorState = {
+  id: string;
+};
+
 export const getStudentSessionsService = async ({
   studentId,
   limit,
@@ -115,26 +120,44 @@ export const getStudentSessionsService = async ({
 }: Params) => {
   const db = getDb();
 
-  let cursorStartedAt: number | undefined;
+  let cursorSession: { id: string; started_at: number } | undefined;
 
   if (cursor) {
     try {
       const decoded = JSON.parse(
         Buffer.from(cursor, "base64").toString("utf8")
-      );
+      ) as CursorState;
 
-      cursorStartedAt = decoded.startedAt;
+      if (!decoded?.id) {
+        throw new Error("Invalid cursor");
+      }
+
+      cursorSession = db
+        .prepare(
+          `
+          SELECT id, started_at
+          FROM sessions
+          WHERE id = ? AND student_id = ?
+          `
+        )
+        .get(decoded.id, studentId) as
+        | { id: string; started_at: number }
+        | undefined;
+
+      if (!cursorSession) {
+        throw new Error("Invalid cursor");
+      }
     } catch {
-      throw new Error("Invalid cursor");
+      throw new ApiError(400, "BAD_REQUEST", "Invalid cursor");
     }
   }
 
   const conditions = ["student_id = ?"];
   const values: any[] = [studentId];
 
-  if (cursorStartedAt) {
-    conditions.push("started_at < ?");
-    values.push(cursorStartedAt);
+  if (cursorSession) {
+    conditions.push("(started_at < ? OR (started_at = ? AND id < ?))");
+    values.push(cursorSession.started_at, cursorSession.started_at, cursorSession.id);
   }
 
   if (filter) {
@@ -169,7 +192,7 @@ export const getStudentSessionsService = async ({
       SELECT *
       FROM sessions
       WHERE ${conditions.join(" AND ")}
-      ORDER BY started_at DESC
+      ORDER BY started_at DESC, id DESC
       LIMIT ?
       `
     )
@@ -183,7 +206,7 @@ export const getStudentSessionsService = async ({
     hasMore && result.length
       ? Buffer.from(
           JSON.stringify({
-            startedAt: result[result.length - 1].started_at,
+            id: result[result.length - 1].id,
           })
         ).toString("base64")
       : null;
@@ -397,15 +420,19 @@ const postStreakNotification = async (payload: {
     return false;
   }
 
-  const response = await fetch(webhookUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
+  try {
+    const response = await fetch(webhookUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
 
-  return response.ok;
+    return response.ok;
+  } catch {
+    return false;
+  }
 };
 
 export const createSessionService = async (
