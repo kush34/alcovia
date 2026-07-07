@@ -3,11 +3,13 @@ import { Colors } from "@/constants/Colors";
 
 
 interface ProgressRingProps {
-  progress: number;
+  completedToday: number;
+  dailyGoal:number;
 }
 
 export default function ProgressRing({
-  progress,
+  completedToday,
+  dailyGoal
 }: ProgressRingProps) {
   const radius = 40;
   const stroke = 7;
@@ -32,20 +34,20 @@ export default function ProgressRing({
         strokeWidth={stroke}
         fill="none"
         strokeLinecap="round"
-        strokeDasharray={`${circumference * progress} ${circumference}`}
+        strokeDasharray={`${circumference * completedToday} ${circumference}`}
         rotation="-90"
         origin="50,50"
       />
 
       <SvgText
-        x="50"
+        x="38"
         y="46"
         textAnchor="middle"
-        fontSize="22"
+        fontSize="18"
         fontWeight="800"
         fill={Colors.text}
       >
-        2/3
+        {completedToday}/ {dailyGoal}
       </SvgText>
 
       <SvgText

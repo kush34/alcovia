@@ -105,7 +105,7 @@ export default function DashboardContent({
         </Text>
 
         <View style={styles.progressCard}>
-          <ProgressRing progress={progress} />
+          <ProgressRing dailyGoal={data.dailyGoal} completedToday={data.completedToday} />
 
           <View style={styles.progressText}>
             <Text style={styles.progressHeading}>
@@ -124,7 +124,7 @@ export default function DashboardContent({
               to reach today's goal.
             </Text>
           </View>
-        </View>
+        </View>Chart
 
         <TouchableOpacity
           style={styles.startButton}

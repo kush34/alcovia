@@ -8,18 +8,28 @@ export const getStudentByIdService = async (id: string) => {
 
   const stmt = db.prepare(`
     SELECT
-      id,
-      name,
-      initials,
-      total_coins,
-      current_streak,
-      daily_goal,
-      joined_at
-    FROM students
-    WHERE id = ?
+      s.id,
+      s.name,
+      s.initials,
+      s.total_coins,
+      s.current_streak,
+      s.daily_goal,
+      s.joined_at,
+      (
+        SELECT COUNT(*)
+        FROM sessions sess
+        WHERE sess.student_id = s.id
+          AND DATE(sess.completed_at) = DATE('now', 'localtime')
+      ) AS sessions_completed_today
+    FROM students s
+    WHERE s.id = ?
   `);
 
-  const student = stmt.get(id) as Student | undefined;
+  const student = stmt.get(id) as
+    | (Student & {
+        sessions_completed_today: number;
+      })
+    | undefined;
 
   if (!student) {
     return null;
@@ -33,9 +43,9 @@ export const getStudentByIdService = async (id: string) => {
     currentStreak: student.current_streak,
     dailyGoal: student.daily_goal,
     joinedAt: student.joined_at,
+    completedToday: student.sessions_completed_today,
   };
 };
-
 
 
 type TimelineRow = {
