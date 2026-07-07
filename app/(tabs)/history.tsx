@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -7,130 +7,52 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-  Coins,
-  Target,
-  Zap,
-  Timer,
-} from 'lucide-react-native';
-
 import { Colors } from '@/constants/Colors';
+import { FILTER_MAP, FILTERS } from '@/features/history/constants';
+import SessionCard from '@/features/history/components/session-card';
+import { useHistory } from '@/features/history/hooks/useHistory';
 
-const FILTERS = [
-  'Today',
-  'This Week',
-  'This Month',
-  'All',
-];
-
-const sessions = [
-  {
-    id: '1',
-    type: 'Deep Focus',
-    duration: '25 min',
-    date: 'Today, 2:30 PM',
-    coins: 50,
-    color: Colors.primaryLight,
-    iconColor: Colors.primary,
-    Icon: Target,
-  },
-  {
-    id: '2',
-    type: 'Quick Sprint',
-    duration: '15 min',
-    date: 'Today, 11:00 AM',
-    coins: 30,
-    color: Colors.successLight,
-    iconColor: Colors.success,
-    Icon: Zap,
-  },
-  {
-    id: '3',
-    type: 'Deep Focus',
-    duration: '25 min',
-    date: 'Yesterday, 4:15 PM',
-    coins: 50,
-    color: Colors.primaryLight,
-    iconColor: Colors.primary,
-    Icon: Target,
-  },
-  {
-    id: '4',
-    type: 'Pomodoro',
-    duration: '25 min',
-    date: 'Yesterday, 10:30 AM',
-    coins: 50,
-    color: Colors.amberLight,
-    iconColor: Colors.amber,
-    Icon: Timer,
-  },
-  {
-    id: '5',
-    type: 'Quick Sprint',
-    duration: '15 min',
-    date: 'Thu, 6:00 PM',
-    coins: 30,
-    color: Colors.successLight,
-    iconColor: Colors.success,
-    Icon: Zap,
-  },
-];
-
-function SessionCard({ item }: any) {
-  const Icon = item.Icon;
-
-  return (
-    <Pressable style={styles.card}>
-      <View
-        style={[
-          styles.iconContainer,
-          {
-            backgroundColor: item.color,
-          },
-        ]}
-      >
-        <Icon
-          size={20}
-          color={item.iconColor}
-        />
-      </View>
-
-      <View style={styles.info}>
-        <Text style={styles.sessionTitle}>
-          {item.type}
-        </Text>
-
-        <Text style={styles.sessionMeta}>
-          {item.duration} • {item.date}
-        </Text>
-      </View>
-
-      <View style={styles.coinContainer}>
-        <Coins
-          size={16}
-          color={Colors.success}
-        />
-
-        <Text style={styles.coinText}>
-          +{item.coins}
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
+export type Filter = (typeof FILTERS)[number];
 
 export default function HistoryScreen() {
-  const [selected, setSelected] =
-    useState('This Week');
+  const [selected, setSelected] = useState<Filter>("This Week");
 
-  const filtered = useMemo(() => {
-    return sessions;
-  }, [selected]);
+  const {
+    sessions,
+    loading,
+    error,
+    refetch,
+  } = useHistory(FILTER_MAP[selected]);
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text>Loading history...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (error) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text>Failed to load history.</Text>
+
+        <Pressable
+          style={styles.retryButton}
+          onPress={() => refetch()}
+        >
+          <Text style={styles.retryText}>
+            Retry
+          </Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
-        data={filtered}
+        data={sessions}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.content}
@@ -150,14 +72,14 @@ export default function HistoryScreen() {
                   style={[
                     styles.filter,
                     selected === filter &&
-                      styles.activeFilter,
+                    styles.activeFilter,
                   ]}
                 >
                   <Text
                     style={[
                       styles.filterText,
                       selected === filter &&
-                        styles.activeFilterText,
+                      styles.activeFilterText,
                     ]}
                   >
                     {filter}
@@ -171,9 +93,11 @@ export default function HistoryScreen() {
           <SessionCard item={item} />
         )}
         ListFooterComponent={
-          <Text style={styles.footer}>
-            Scroll for more
-          </Text>
+          sessions.length > 0 ? (
+            <Text style={styles.footer}>
+              Scroll for more
+            </Text>
+          ) : null
         }
       />
     </SafeAreaView>
@@ -295,9 +219,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: Colors.textTertiary,
   },
-
-  // Optional states (recommended since the spec leaves these to you)
-
   centered: {
     flex: 1,
     justifyContent: 'center',

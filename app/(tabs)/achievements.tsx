@@ -1,4 +1,3 @@
-import React from 'react';
 import {
   FlatList,
   Pressable,
@@ -8,153 +7,54 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Award,
-  Lock,
   Trophy,
-  Flame,
-  Coins,
-  Star,
 } from 'lucide-react-native';
-
+import AchievementCard from '@/features/achievement/components/achievement-card';
 import { Colors } from '@/constants/Colors';
-
-const achievements = [
-  {
-    id: '1',
-    title: 'First Steps',
-    icon: Award,
-    unlocked: true,
-    progress: 100,
-    subtitle: 'Completed',
-    color: Colors.primary,
-    background: Colors.primaryLight,
-  },
-  {
-    id: '2',
-    title: 'Week Warrior',
-    icon: Flame,
-    unlocked: true,
-    progress: 100,
-    subtitle: 'Completed',
-    color: Colors.amber,
-    background: Colors.amberLight,
-  },
-  {
-    id: '3',
-    title: 'Coin Starter',
-    icon: Coins,
-    unlocked: true,
-    progress: 100,
-    subtitle: 'Completed',
-    color: Colors.success,
-    background: Colors.successLight,
-  },
-  {
-    id: '4',
-    title: 'Focus Master',
-    icon: Star,
-    unlocked: true,
-    progress: 100,
-    subtitle: 'Completed',
-    color: Colors.primary,
-    background: Colors.primaryLight,
-  },
-  {
-    id: '5',
-    title: 'Early Bird',
-    icon: Trophy,
-    unlocked: true,
-    progress: 100,
-    subtitle: 'Completed',
-    color: Colors.amber,
-    background: Colors.amberLight,
-  },
-  {
-    id: '6',
-    title: 'Streak Legend',
-    icon: Lock,
-    unlocked: false,
-    progress: 17,
-    subtitle: '5 / 30 Days',
-    color: Colors.textTertiary,
-    background: Colors.surface,
-  },
-  {
-    id: '7',
-    title: 'Coin Collector',
-    icon: Lock,
-    unlocked: false,
-    progress: 34,
-    subtitle: '340 / 1000',
-    color: Colors.textTertiary,
-    background: Colors.surface,
-  },
-  {
-    id: '8',
-    title: 'Marathon',
-    icon: Lock,
-    unlocked: false,
-    progress: 48,
-    subtitle: '24 / 50',
-    color: Colors.textTertiary,
-    background: Colors.surface,
-  },
-];
-
-function AchievementCard({ item }: any) {
-  const Icon = item.icon;
-
-  return (
-    <Pressable style={styles.card}>
-      <View
-        style={[
-          styles.iconContainer,
-          {
-            backgroundColor: item.background,
-          },
-        ]}
-      >
-        <Icon
-          size={22}
-          color={item.color}
-        />
-      </View>
-
-      <Text style={styles.cardTitle}>
-        {item.title}
-      </Text>
-
-      <Text style={styles.cardSubtitle}>
-        {item.subtitle}
-      </Text>
-
-      {!item.unlocked && (
-        <>
-          <View style={styles.progressBackground}>
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${item.progress}%`,
-                },
-              ]}
-            />
-          </View>
-
-          <Text style={styles.progressText}>
-            {item.progress}%
-          </Text>
-        </>
-      )}
-    </Pressable>
-  );
-}
+import { useAchievement } from '@/features/achievement/hooks/useAchievement';
 
 export default function AchievementScreen() {
+  const {
+    data,
+    loading,
+    error,
+    refetch,
+  } = useAchievement();
+
+  const completion =
+    data?.stats.total
+      ? Math.round(
+          (data.stats.unlocked / data.stats.total) * 100
+        )
+      : 0;
+
+  if (loading) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text>Loading achievements...</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <SafeAreaView style={styles.centered}>
+        <Text>Failed to load achievements.</Text>
+
+        <Pressable
+          style={styles.retryButton}
+          onPress={refetch}
+        >
+          <Text style={styles.retryText}>Retry</Text>
+        </Pressable>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <FlatList
-        data={achievements}
+        data={data.achievements}
         keyExtractor={(item) => item.id}
         numColumns={2}
         columnWrapperStyle={styles.column}
@@ -167,10 +67,8 @@ export default function AchievementScreen() {
             </Text>
 
             <Text style={styles.subtitle}>
-              5 of 12 unlocked
+              {data.stats.unlocked} of {data.stats.total} unlocked
             </Text>
-
-            {/* Hero Card */}
 
             <View style={styles.heroCard}>
               <View style={styles.heroIcon}>
@@ -186,7 +84,12 @@ export default function AchievementScreen() {
                 </Text>
 
                 <Text style={styles.heroDescription}>
-                  Keep going! Only 7 achievements left.
+                  Keep going! Only{" "}
+                  {Math.max(
+                    data.stats.total - data.stats.unlocked,
+                    0
+                  )}{" "}
+                  achievements left.
                 </Text>
 
                 <View style={styles.heroProgress}>
@@ -194,37 +97,44 @@ export default function AchievementScreen() {
                     style={[
                       styles.heroProgressFill,
                       {
-                        width: '42%',
+                        width: `${completion}%`,
                       },
                     ]}
                   />
                 </View>
 
                 <Text style={styles.heroPercent}>
-                  42% Complete
+                  {completion}% Complete
                 </Text>
               </View>
             </View>
 
-            {/* Stats */}
-
             <View style={styles.statsRow}>
               <View style={styles.statCard}>
-                <Text style={styles.statNumber}>5</Text>
+                <Text style={styles.statNumber}>
+                  {data.stats.unlocked}
+                </Text>
+
                 <Text style={styles.statLabel}>
                   Unlocked
                 </Text>
               </View>
 
               <View style={styles.statCard}>
-                <Text style={styles.statNumber}>12</Text>
+                <Text style={styles.statNumber}>
+                  {data.stats.streak}
+                </Text>
+
                 <Text style={styles.statLabel}>
                   Best Streak
                 </Text>
               </View>
 
               <View style={styles.statCard}>
-                <Text style={styles.statNumber}>340</Text>
+                <Text style={styles.statNumber}>
+                  {data.stats.coins}
+                </Text>
+
                 <Text style={styles.statLabel}>
                   Coins
                 </Text>
@@ -239,9 +149,26 @@ export default function AchievementScreen() {
     </SafeAreaView>
   );
 }
-
-
 const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    paddingHorizontal: 24,
+  },
+
+  retryButton: {
+    marginTop: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 10,
+    backgroundColor: Colors.primary,
+  },
+
+  retryText: {
+    color: "#fff",
+    fontFamily: "Inter_600SemiBold",
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.background,

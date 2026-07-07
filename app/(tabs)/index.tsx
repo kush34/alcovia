@@ -15,9 +15,9 @@ export default function DashboardScreen() {
     const router = useRouter();
 
     if (loading) {
-        // if (Platform.OS === 'web') {
+        if (Platform.OS === 'web') {
             return null; // or a simple loading spinner
-        // }
+        }
 
         // return <DashboardSkeleton />;
     }

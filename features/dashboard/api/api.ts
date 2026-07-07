@@ -16,7 +16,7 @@ export async function getDashboard(
   console.log('student', student.data);
   console.log('sessions', sessions.data.data);
   return {
-    student: student.data.data,
+    student: student.data,
     sessions: sessions.data.data,
   };
 }

@@ -14,7 +14,7 @@ export function mapDashboard(
 
         totalSessions: sessions.length,
 
-        coins: student.coins,
+        coins: student.totalCoins,
 
         currentStreak: student.currentStreak,
 
