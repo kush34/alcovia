@@ -48,7 +48,7 @@ export default function HistoryScreen() {
       </SafeAreaView>
     );
   }
-
+  console.log(sessions)
   return (
     <SafeAreaView style={styles.container}>
       <FlatList

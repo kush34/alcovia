@@ -1,13 +1,22 @@
 import { Colors } from "@/constants/Colors";
 import { Coins } from "lucide-react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-
+import { useRouter } from "expo-router";
 
 function SessionCard({ item }: any) {
+  const router = useRouter();
   const Icon = item.Icon;
 
   return (
-    <Pressable style={styles.card}>
+    <Pressable
+      style={styles.card}
+      onPress={() =>
+        router.push({
+          pathname: "/session/[id]",
+          params: { id: item.id },
+        })
+      }
+    >
       <View
         style={[
           styles.iconContainer,
@@ -23,9 +32,7 @@ function SessionCard({ item }: any) {
       </View>
 
       <View style={styles.info}>
-        <Text style={styles.sessionTitle}>
-          {item.type}
-        </Text>
+        <Text style={styles.sessionTitle}>{item.type}</Text>
 
         <Text style={styles.sessionMeta}>
           {item.duration} • {item.date}
@@ -37,16 +44,11 @@ function SessionCard({ item }: any) {
           size={16}
           color={Colors.success}
         />
-
-        <Text style={styles.coinText}>
-          +{item.coins}
-        </Text>
+        <Text style={styles.coinText}>+{item.coins}</Text>
       </View>
     </Pressable>
   );
-}
-
-const styles = StyleSheet.create({
+}const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
