@@ -31,7 +31,7 @@ export default function DashboardScreen() {
     return (
         <DashboardContent
             data={data}
-            onStartSession={() => router.push('/focus')}
+            onStartSession={() => router.push('/timer')}
         />
     );
 }

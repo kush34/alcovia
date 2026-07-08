@@ -14,6 +14,7 @@ import WeeklyChart from './WeeklyChart';
 import StatsCard from './StatsCard';
 import { Colors } from '@/constants/Colors';
 import type { DashboardData } from '../types/types';
+import { useRouter } from 'expo-router';
 
 interface DashboardContentProps {
   data: DashboardData;
@@ -50,7 +51,7 @@ export default function DashboardContent({
     ],
     [data]
   );
-
+  const router = useRouter();
   const progress =
     data.dailyGoal === 0
       ? 0
@@ -131,9 +132,7 @@ export default function DashboardContent({
           onPress={onStartSession}
           activeOpacity={0.9}
         >
-          <Text style={styles.startButtonText}>
-            Start Session
-          </Text>
+            <Text>Start Session</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
