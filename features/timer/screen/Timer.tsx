@@ -8,42 +8,40 @@ import {
   Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
-
+import ConfettiCannon from "react-native-confetti-cannon";
 import { useTimer, SessionType } from "../hooks/useTimer";
 import { createSession } from "../api/api";
+import Ionicons from "@expo/vector-icons/build/Ionicons";
 
 const SESSION_TYPES: {
   label: string;
   value: SessionType;
   duration: number;
 }[] = [
-  {
-    label: "Deep Focus",
-    value: "deep_focus",
-    duration: 25 * 60 * 1000,
-  },
-  {
-    label: "Quick Sprint",
-    value: "quick_sprint",
-    duration: 10 * 60 * 1000,
-  },
-  {
-    label: "Pomodoro",
-    value: "pomodoro",
-    duration: 25 * 60 * 1000,
-  },
-];
+    {
+      label: "Deep Focus",
+      value: "deep_focus",
+      duration: 45 * 60 * 1000,
+    },
+    {
+      label: "Quick Sprint",
+      value: "quick_sprint",
+      duration: 15 * 60 * 1000,
+    },
+    {
+      label: "Pomodoro",
+      value: "pomodoro",
+      duration: 25 * 60 * 1000,
+    },
+  ];
 
-const STUDENT_ID = "stu_01"; // Replace with actual logged in student
-
+const STUDENT_ID = "stu_01"; 
 const Timer = () => {
   const router = useRouter();
 
   const [selected, setSelected] = useState(SESSION_TYPES[0]);
 
   const timer = useTimer({
-    durationMs: selected.duration,
-    sessionType: selected.value,
     onComplete: async (payload) => {
       try {
         await createSession(STUDENT_ID, payload);
@@ -59,14 +57,11 @@ const Timer = () => {
           ]
         );
       } catch {
-        Alert.alert(
-          "Error",
-          "Couldn't save session."
-        );
+        Alert.alert("Error", "Couldn't save session.");
       }
     },
   });
-
+  const current = timer.current(selected.value);
   // Defensive: guard against undefined/NaN/negative values so we
   // never hand a non-string / NaN result to <Text>, and never let
   // a stray value get rendered outside a <Text> node.
@@ -82,185 +77,250 @@ const Timer = () => {
       .padStart(2, "0")}`;
   };
 
-  // Optional status label (e.g. "Ready" / "Running" / "Paused") —
-  // only rendered when present, and always wrapped in <Text>.
-  const statusLabel =
-    typeof (timer as any).status === "string" && (timer as any).status.length > 0
-      ? (timer as any).status
-      : null;
+  const progress =
+    current.remainingMs /
+    current.durationMs;
 
+  const handleSelectSession = (session: typeof SESSION_TYPES[number]) => {
+    if (selected.value === session.value) return;
+
+    // Stop current session before switching
+    timer.reset(selected.value);
+
+    setSelected(session);
+  };
   return (
-    <SafeAreaView style={styles.container}>
-      <Text style={styles.heading}>Focus Timer</Text>
+    <View>
+      <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => router.back()}
+        >
+          <Ionicons
+            name="chevron-back"
+            size={24}
+            color="#1A1D26"
+          />
+        </TouchableOpacity>
 
-      <Text style={styles.subtitle}>Choose your session</Text>
+        <View>
+          <Text style={styles.title}>Focus Timer</Text>
+          <Text style={styles.subtitle}>
+            Pick a session and stay focused.
+          </Text>
+        </View>
+      </View>
+      <View style={styles.tabsContainer}>
+        {SESSION_TYPES.map((session) => {
+          const isActive = selected.value === session.value;
 
-      <View style={styles.types}>
-        {SESSION_TYPES.map((type) => (
-          <TouchableOpacity
-            key={type.value}
-            disabled={timer.isRunning}
-            onPress={() => setSelected(type)}
-            activeOpacity={0.8}
-            style={[
-              styles.typeButton,
-              selected.value === type.value && styles.activeType,
-            ]}
-          >
-            <Text
+          return (
+            <TouchableOpacity
+              key={session.value}
+              disabled={current.isRunning && selected.value !== session.value}
+              onPress={() => handleSelectSession(session)}
               style={[
-                styles.typeText,
-                selected.value === type.value && styles.activeTypeText,
+                styles.tab,
+                isActive && styles.activeTab,
+                current.isRunning &&
+                !isActive &&
+                styles.disabledTab,
               ]}
-              numberOfLines={1}
             >
-              {type.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      <View style={styles.timerCircle}>
-        <Text style={styles.timer}>{formatTime(timer.remainingMs)}</Text>
-        {statusLabel && <Text style={styles.status}>{statusLabel}</Text>}
-      </View>
-
-      <View style={styles.controls}>
-        {!timer.isRunning && !timer.isPaused && (
-          <TouchableOpacity style={styles.primary} onPress={timer.start}>
-            <Text style={styles.primaryText}>Start</Text>
-          </TouchableOpacity>
-        )}
-
-        {timer.isRunning && (
-          <TouchableOpacity style={styles.secondary} onPress={timer.pause}>
-            <Text style={styles.secondaryText}>Pause</Text>
-          </TouchableOpacity>
-        )}
-
-        {timer.isPaused && (
-          <>
-            <TouchableOpacity style={styles.primary} onPress={timer.resume}>
-              <Text style={styles.primaryText}>Resume</Text>
+              <Text
+                style={[
+                  styles.tabText,
+                  isActive && styles.activeTabText,
+                ]}
+              >
+                {session.label}
+              </Text>
             </TouchableOpacity>
+          );
+        })}
+      </View>
+      <View style={styles.timerContainer}>
+        <View style={styles.timerCircle}>
+          <Text style={styles.timerText}>
+            {formatTime(current.remainingMs)}
+          </Text>
+          <Text style={styles.timerLabel}>
+            {selected.label}
+          </Text>
+        </View>
 
-            <TouchableOpacity style={styles.secondary} onPress={timer.reset}>
-              <Text style={styles.secondaryText}>Cancel</Text>
-            </TouchableOpacity>
-          </>
+        <TouchableOpacity
+          style={styles.primaryButton}
+          onPress={
+            current.isRunning
+              ? () => timer.pause(selected.value)
+              : () => timer.start(selected.value)
+          }
+        >
+          <Text style={styles.primaryButtonText}>
+            {current.isRunning ? "Pause Session" : "Start Session"}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => timer.reset(selected.value)}
+          style={styles.secondaryButton}
+        >
+          <Text style={styles.secondaryButtonText}>
+            Reset
+          </Text>
+        </TouchableOpacity>
+        {timer.completedSession && (
+          <ConfettiCannon
+            count={180}
+            origin={{ x: -20, y: 0 }}
+            fadeOut
+            onAnimationEnd={() =>
+              timer.clearCompletedSession()
+            }
+          />
         )}
       </View>
-    </SafeAreaView>
-  );
+    </View>
+  )
 };
 
 export default Timer;
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#FFF",
-    padding: 24,
-    justifyContent: "space-between",
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+    marginBottom: 24,
   },
 
-  heading: {
-    fontSize: 32,
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#FFFFFF",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+
+    shadowColor: "#000",
+    shadowOpacity: 0.05,
+    shadowRadius: 4,
+    shadowOffset: {
+      width: 0,
+      height: 1,
+    },
+    elevation: 2,
+  },
+
+  title: {
+    fontSize: 22,
     fontWeight: "700",
+    color: "#1A1D26",
   },
 
   subtitle: {
-    marginTop: 6,
-    color: "#666",
-    fontSize: 16,
+    marginTop: 4,
+    fontSize: 13,
+    color: "#6B7280",
   },
-
-  types: {
-    marginTop: 30,
-    gap: 12,
-  },
-
-  typeButton: {
-    width: "100%",
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    borderRadius: 12,
+  // Tabs
+  tabsContainer: {
+    flexDirection: "row",
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 4,
     borderWidth: 1,
-    borderColor: "#DDD",
+    borderColor: "#E5E7EB",
+    marginBottom: 32,
+  },
+
+  tab: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#FFF",
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  disabledTab: {
+    opacity: 0.5,
+  },
+  activeTab: {
+    backgroundColor: "#6C5CE7",
   },
 
-  activeType: {
-    backgroundColor: "#2563EB",
-    borderColor: "#2563EB",
-  },
-
-  typeText: {
+  tabText: {
+    fontSize: 13,
     fontWeight: "600",
-    color: "#222",
-    textAlign: "center",
+    color: "#6B7280",
   },
 
-  activeTypeText: {
-    color: "#FFF",
+  activeTabText: {
+    color: "#FFFFFF",
+  },
+  // Timer
+  timerContainer: {
+    alignItems: "center",
+    marginTop: 12,
   },
 
   timerCircle: {
-    width: 260,
-    height: 260,
-    borderRadius: 130,
+    width: 250,
+    height: 250,
+    borderRadius: 125,
     borderWidth: 10,
-    borderColor: "#2563EB",
-    alignSelf: "center",
+    borderColor: "#6C5CE7",
+    backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
-    // padding keeps long status text from touching the border
-    padding: 12,
+    marginBottom: 40,
   },
 
-  timer: {
-    fontSize: 52,
-    fontWeight: "700",
-    textAlign: "center",
+  timerText: {
+    fontSize: 46,
+    fontWeight: "800",
+    color: "#1A1D26",
+    fontVariant: ["tabular-nums"],
   },
 
-  status: {
-    marginTop: 6,
-    fontSize: 16,
-    color: "#666",
-    textAlign: "center",
+  timerLabel: {
+    marginTop: 8,
+    fontSize: 14,
+    color: "#6B7280",
   },
 
-  controls: {
-    gap: 16,
-  },
-
-  primary: {
-    backgroundColor: "#2563EB",
-    paddingVertical: 18,
+  primaryButton: {
+    width: "70%",
+    backgroundColor: "#6C5CE7",
+    paddingVertical: 16,
     borderRadius: 14,
     alignItems: "center",
+
+    shadowColor: "#6C5CE7",
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: {
+      width: 0,
+      height: 4,
+    },
+    elevation: 6,
   },
 
-  primaryText: {
+  primaryButtonText: {
     color: "#FFF",
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "700",
   },
 
-  secondary: {
-    borderWidth: 1,
-    borderColor: "#2563EB",
-    paddingVertical: 18,
-    borderRadius: 14,
-    alignItems: "center",
+  secondaryButton: {
+    marginTop: 16,
+    paddingVertical: 12,
   },
 
-  secondaryText: {
-    color: "#2563EB",
-    fontSize: 18,
-    fontWeight: "700",
+  secondaryButtonText: {
+    color: "#6B7280",
+    fontSize: 15,
+    fontWeight: "600",
   },
 });

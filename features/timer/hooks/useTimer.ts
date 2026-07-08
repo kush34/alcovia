@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type SessionType =
   | "deep_focus"
@@ -11,159 +12,440 @@ export type TimelineEntry = {
   startedAt: string;
 };
 
-type TimerStatus =
+export type TimerStatus =
   | "idle"
   | "running"
   | "paused"
   | "completed";
 
-interface UseTimerOptions {
+export type SessionState = {
+  remainingMs: number;
   durationMs: number;
-  sessionType: SessionType;
-  onComplete?: (payload: {
-    type: SessionType;
-    durationMs: number;
-    timeline: TimelineEntry[];
-  }) => void | Promise<void>;
+  status: TimerStatus;
+  timeline: TimelineEntry[];
+  segmentStart: number | null;
+};
+
+type SessionMap = Record<SessionType, SessionState>;
+
+interface UseTimerOptions {
+  onComplete?: (
+    payload: {
+      type: SessionType;
+      durationMs: number;
+      timeline: TimelineEntry[];
+    }
+  ) => void | Promise<void>;
 }
 
-export const useTimer = ({
-  durationMs,
-  sessionType,
-  onComplete,
-}: UseTimerOptions) => {
-  const [remainingMs, setRemainingMs] = useState(durationMs);
-  const [status, setStatus] =
-    useState<TimerStatus>("idle");
+const STORAGE_KEY = "@focus_timer_sessions";
 
-  const intervalRef = useRef<NodeJS.Timeout | null>(
-    null
+const INITIAL_SESSIONS: SessionMap = {
+  deep_focus: {
+    durationMs: 45 * 60 * 1000,
+    remainingMs: 45 * 60 * 1000,
+    status: "idle",
+    timeline: [],
+    segmentStart: null,
+  },
+
+  quick_sprint: {
+    durationMs: 15 * 60 * 1000,
+    remainingMs: 15 * 60 * 1000,
+    status: "idle",
+    timeline: [],
+    segmentStart: null,
+  },
+
+  pomodoro: {
+    durationMs: 25 * 60 * 1000,
+    remainingMs: 25 * 60 * 1000,
+    status: "idle",
+    timeline: [],
+    segmentStart: null,
+  },
+};
+
+export const useTimer = ({
+  onComplete,
+}: UseTimerOptions = {}) => {
+  const [sessions, setSessions] =
+    useState<SessionMap>(INITIAL_SESSIONS);
+
+  const [completedSession, setCompletedSession] =
+    useState<SessionType | null>(null);
+
+  const intervalRef =
+    useRef<NodeJS.Timeout | null>(null);
+
+  const activeSessionRef =
+    useRef<SessionType | null>(null);
+
+  const loadedRef = useRef(false);
+
+  const saveSessions = useCallback(
+    async (value: SessionMap) => {
+      try {
+        await AsyncStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify(value)
+        );
+      } catch (err) {
+        console.warn(
+          "Failed to save timer state",
+          err
+        );
+      }
+    },
+    []
   );
 
-  const timelineRef = useRef<TimelineEntry[]>([]);
-  const segmentStartRef = useRef<number | null>(null);
+  const loadSessions = useCallback(async () => {
+    try {
+      const raw =
+        await AsyncStorage.getItem(STORAGE_KEY);
 
-  const clear = () => {
+      if (!raw) {
+        loadedRef.current = true;
+        return;
+      }
+
+      const parsed: SessionMap =
+        JSON.parse(raw);
+
+      setSessions(parsed);
+
+      const running = (
+        Object.keys(parsed) as SessionType[]
+      ).find(
+        (key) =>
+          parsed[key].status === "running"
+      );
+
+      if (running) {
+        activeSessionRef.current = running;
+      }
+
+      loadedRef.current = true;
+    } catch (err) {
+      console.warn(
+        "Failed to restore timer state",
+        err
+      );
+      loadedRef.current = true;
+    }
+  }, []);
+  const clear = useCallback(() => {
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
-  };
-
-  const saveFocusSegment = useCallback(() => {
-    if (!segmentStartRef.current) return;
-
-    const duration = Date.now() - segmentStartRef.current;
-
-    timelineRef.current.push({
-      type: "focus",
-      durationMs: duration,
-      startedAt: new Date(
-        segmentStartRef.current
-      ).toISOString(),
-    });
-
-    segmentStartRef.current = null;
   }, []);
 
-  const complete = useCallback(async () => {
+  const saveFocusSegment = useCallback(
+    (session: SessionType) => {
+      setSessions((prev) => {
+        const current = prev[session];
+
+        if (!current.segmentStart) {
+          return prev;
+        }
+
+        const duration =
+          Date.now() - current.segmentStart;
+
+        return {
+          ...prev,
+          [session]: {
+            ...current,
+            timeline: [
+              ...current.timeline,
+              {
+                type: "focus",
+                durationMs: duration,
+                startedAt: new Date(
+                  current.segmentStart
+                ).toISOString(),
+              },
+            ],
+            segmentStart: null,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const complete = useCallback(
+    async (session: SessionType) => {
+      clear();
+
+      activeSessionRef.current = null;
+
+      let payload: {
+        type: SessionType;
+        durationMs: number;
+        timeline: TimelineEntry[];
+      } | null = null;
+
+      setSessions((prev) => {
+        const current = prev[session];
+
+        let timeline = current.timeline;
+
+        if (current.segmentStart) {
+          timeline = [
+            ...timeline,
+            {
+              type: "focus",
+              durationMs:
+                Date.now() -
+                current.segmentStart,
+              startedAt: new Date(
+                current.segmentStart
+              ).toISOString(),
+            },
+          ];
+        }
+
+        payload = {
+          type: session,
+          durationMs: current.durationMs,
+          timeline,
+        };
+
+        return {
+          ...prev,
+          [session]: {
+            ...current,
+            remainingMs: 0,
+            status: "completed",
+            timeline,
+            segmentStart: null,
+          },
+        };
+      });
+
+      setCompletedSession(session);
+
+      if (payload) {
+        await onComplete?.(payload);
+      }
+
+      setSessions((prev) => ({
+        ...prev,
+        [session]: {
+          ...INITIAL_SESSIONS[session],
+        },
+      }));
+    },
+    [clear, onComplete]
+  );
+
+  const pauseAll = useCallback(() => {
     clear();
 
-    saveFocusSegment();
+    setSessions((prev) => {
+      const next = { ...prev };
 
-    setStatus("completed");
-    setRemainingMs(0);
+      (Object.keys(next) as SessionType[]).forEach(
+        (key) => {
+          if (next[key].status !== "running")
+            return;
 
-    await onComplete?.({
-      type: sessionType,
-      durationMs,
-      timeline: timelineRef.current,
+          let timeline = next[key].timeline;
+
+          if (next[key].segmentStart) {
+            timeline = [
+              ...timeline,
+              {
+                type: "focus",
+                durationMs:
+                  Date.now() -
+                  next[key].segmentStart,
+                startedAt: new Date(
+                  next[key].segmentStart!
+                ).toISOString(),
+              },
+            ];
+          }
+
+          next[key] = {
+            ...next[key],
+            status: "paused",
+            timeline,
+            segmentStart: null,
+          };
+        }
+      );
+
+      return next;
     });
-  }, [
-    durationMs,
-    onComplete,
-    saveFocusSegment,
-    sessionType,
-  ]);
 
-  const start = useCallback(() => {
-    if (status === "running") return;
+    activeSessionRef.current = null;
+  }, [clear]);
 
-    segmentStartRef.current = Date.now();
+  const start = useCallback(
+    (session: SessionType) => {
+      pauseAll();
 
-    setStatus("running");
+      activeSessionRef.current = session;
 
-    intervalRef.current = setInterval(() => {
-      setRemainingMs((prev) => {
-        if (prev <= 1000) {
-          complete();
-          return 0;
-        }
+      setSessions((prev) => ({
+        ...prev,
+        [session]: {
+          ...prev[session],
+          status: "running",
+          segmentStart: Date.now(),
+        },
+      }));
 
-        return prev - 1000;
-      });
-    }, 1000);
-  }, [complete, status]);
+      intervalRef.current = setInterval(() => {
+        setSessions((prev) => {
+          const current = prev[session];
 
-  const pause = useCallback(() => {
-    if (status !== "running") return;
+          if (
+            current.status !== "running"
+          ) {
+            return prev;
+          }
 
-    clear();
+          const remaining =
+            current.remainingMs - 1000;
 
-    saveFocusSegment();
+          if (remaining <= 0) {
+            complete(session);
 
-    setStatus("paused");
-  }, [saveFocusSegment, status]);
+            return {
+              ...prev,
+              [session]: {
+                ...current,
+                remainingMs: 0,
+              },
+            };
+          }
 
-  const resume = useCallback(() => {
-    if (status !== "paused") return;
+          return {
+            ...prev,
+            [session]: {
+              ...current,
+              remainingMs: remaining,
+            },
+          };
+        });
+      }, 1000);
+    },
+    [pauseAll, complete]
+  );
 
-    segmentStartRef.current = Date.now();
+  const pause = useCallback(
+    (session: SessionType) => {
+      clear();
 
-    setStatus("running");
+      saveFocusSegment(session);
 
-    intervalRef.current = setInterval(() => {
-      setRemainingMs((prev) => {
-        if (prev <= 1000) {
-          complete();
-          return 0;
-        }
+      setSessions((prev) => ({
+        ...prev,
+        [session]: {
+          ...prev[session],
+          status: "paused",
+        },
+      }));
 
-        return prev - 1000;
-      });
-    }, 1000);
-  }, [complete, status]);
+      activeSessionRef.current = null;
+    },
+    [clear, saveFocusSegment]
+  );
 
-  const reset = useCallback(() => {
-    clear();
+  const resume = useCallback(
+    (session: SessionType) => {
+      start(session);
+    },
+    [start]
+  );
 
-    timelineRef.current = [];
-    segmentStartRef.current = null;
+  const reset = useCallback(
+    (session: SessionType) => {
+      clear();
 
-    setRemainingMs(durationMs);
-    setStatus("idle");
-  }, [durationMs]);
+      activeSessionRef.current = null;
+
+      setSessions((prev) => ({
+        ...prev,
+        [session]: {
+          ...INITIAL_SESSIONS[session],
+        },
+      }));
+    },
+    [clear]
+  );
+  useEffect(() => {
+    loadSessions();
+  }, [loadSessions]);
 
   useEffect(() => {
-    return () => clear();
+    if (!loadedRef.current) return;
+
+    saveSessions(sessions);
+  }, [sessions, saveSessions]);
+
+  useEffect(() => {
+    return () => {
+      clear();
+    };
+  }, [clear]);
+
+  const getProgress = useCallback(
+    (session: SessionType) => {
+      const current = sessions[session];
+
+      return (
+        (current.durationMs - current.remainingMs) /
+        current.durationMs
+      );
+    },
+    [sessions]
+  );
+
+  const clearCompletedSession = useCallback(() => {
+    setCompletedSession(null);
   }, []);
 
+  const current = useCallback(
+    (session: SessionType) => {
+      const data = sessions[session];
+
+      return {
+        ...data,
+
+        isRunning: data.status === "running",
+
+        isPaused: data.status === "paused",
+
+        isCompleted:
+          data.status === "completed",
+
+        progress: getProgress(session),
+      };
+    },
+    [sessions, getProgress]
+  );
+
   return {
-    remainingMs,
-    status,
+    sessions,
 
-    isRunning: status === "running",
-    isPaused: status === "paused",
-    isCompleted: status === "completed",
+    current,
 
-    progress:
-      (durationMs - remainingMs) / durationMs,
+    completedSession,
 
-    timeline: timelineRef.current,
+    clearCompletedSession,
 
     start,
+
     pause,
+
     resume,
+
     reset,
   };
 };

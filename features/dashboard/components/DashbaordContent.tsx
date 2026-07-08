@@ -94,11 +94,6 @@ export default function DashboardContent({
             />
           ))}
         </View>
-
-        <Text style={styles.sectionTitle}>
-          This Week
-        </Text>
-
         <WeeklyChart data={data.weekActivity} />
 
         <Text style={styles.sectionTitle}>
@@ -125,14 +120,14 @@ export default function DashboardContent({
               to reach today's goal.
             </Text>
           </View>
-        </View>Chart
+        </View>
 
         <TouchableOpacity
           style={styles.startButton}
           onPress={onStartSession}
           activeOpacity={0.9}
         >
-            <Text>Start Session</Text>
+            <Text style={styles.startButtonText}>Start Session</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -229,6 +224,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary,
     borderRadius: 14,
     alignItems: 'center',
+    color: '#fff',
     paddingVertical: 16,
   },
 

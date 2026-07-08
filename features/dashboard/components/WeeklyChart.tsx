@@ -31,13 +31,13 @@ export default function WeeklyChart({
       </Text>
 
       <View style={styles.chart}>
-        {data.map((item) => {
+        {data.map((item,index) => {
           const height =
             (item.sessions / maxSessions) * 100;
 
           return (
             <View
-              key={item.day}
+              key={index}
               style={styles.chartColumn}
             >
               <View
@@ -71,7 +71,7 @@ export default function WeeklyChart({
 
 const styles = StyleSheet.create({
   sectionTitle: {
-    marginBottom: 14,
+    marginBottom: 42,
     fontSize: 16,
     fontFamily: 'Inter_700Bold',
     color: Colors.text,

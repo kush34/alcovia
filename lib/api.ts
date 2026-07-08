@@ -10,7 +10,7 @@ const getBaseURL = () => {
 
     if (Platform.OS === 'ios') {
       // iOS Simulator
-      return 'http://172.20.10.5:3000/api';
+      return 'http://172.20.10.2:3000/api';
     }
 
     // Expo Web
