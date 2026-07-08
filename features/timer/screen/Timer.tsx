@@ -10,7 +10,7 @@ import {
 import { useRouter } from "expo-router";
 import ConfettiCannon from "react-native-confetti-cannon";
 import { useTimer, SessionType } from "../hooks/useTimer";
-import { createSession } from "../api/api";
+import { createSession } from "../api/timer.api";
 import Ionicons from "@expo/vector-icons/build/Ionicons";
 
 const SESSION_TYPES: {

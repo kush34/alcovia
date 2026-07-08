@@ -3,7 +3,6 @@ import { useDashboard } from "@/features/dashboard/hooks/useDashboard";
 import DashboardSkeleton from "@/features/dashboard/components/DashboardSkeleton";
 import DashboardContent from "@/features/dashboard/components/DashbaordContent";
 import { useRouter } from "expo-router";
-import { Platform } from "react-native";
 
 export default function DashboardScreen() {
     const {

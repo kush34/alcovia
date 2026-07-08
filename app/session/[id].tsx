@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import {
-  ActivityIndicator,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,9 +10,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Pressable } from "react-native";
 import { router } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
-import { getSession } from "@/features/session/api/api";
+import { getSession } from "@/features/session/api/session.api";
 import { Colors } from "@/constants/Colors";
-
+import SessionSkeleton from "@/features/session/components/session-skeleton";
 const STUDENT_ID = "stu_01";
 
 export default function SessionDetailScreen() {
@@ -43,16 +42,7 @@ export default function SessionDetailScreen() {
     loadSession();
   }, [id]);
 
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator
-          size="large"
-          color={Colors.primary}
-        />
-      </View>
-    );
-  }
+  if (loading) return <SessionSkeleton />;
 
   if (error) {
     return (

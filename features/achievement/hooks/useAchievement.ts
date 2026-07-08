@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchAchievementsApi } from "../api/api.achievement";
+import { fetchAchievementsApi } from "../api/achievement.api";
 import { AchievementData } from "../types/types";
 import { mapAchievement } from "../services/achievement.mapper";
 

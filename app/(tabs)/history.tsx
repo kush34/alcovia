@@ -11,6 +11,7 @@ import { Colors } from '@/constants/Colors';
 import { FILTER_MAP, FILTERS } from '@/features/history/constants';
 import SessionCard from '@/features/history/components/session-card';
 import { useHistory } from '@/features/history/hooks/useHistory';
+import HistorySkeleton from '@/features/history/components/history-skeleton';
 
 export type Filter = (typeof FILTERS)[number];
 
@@ -27,7 +28,7 @@ export default function HistoryScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.centered}>
-        <Text>Loading history...</Text>
+        <HistorySkeleton />
       </SafeAreaView>
     );
   }

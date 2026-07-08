@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { getDashboard } from '@/features/dashboard/api/api';
+import { getDashboard } from '@/features/dashboard/api/achievement.api';
 import { mapDashboard } from '@/features/dashboard/services/dashboard.mapper';
 import type { DashboardData } from '@/features/dashboard/types/types';
 

@@ -12,6 +12,7 @@ import {
 import AchievementCard from '@/features/achievement/components/achievement-card';
 import { Colors } from '@/constants/Colors';
 import { useAchievement } from '@/features/achievement/hooks/useAchievement';
+import AchievementSkeleton from '@/features/achievement/components/achievement-skeleton';
 
 export default function AchievementScreen() {
   const {
@@ -31,7 +32,7 @@ export default function AchievementScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.centered}>
-        <Text>Loading achievements...</Text>
+        <AchievementSkeleton/>
       </SafeAreaView>
     );
   }
